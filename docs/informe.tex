@@ -21,6 +21,7 @@
 \graphicspath{{docs/}{resultados/}}
 \captionsetup{font=small,labelfont={bf,color=Azul}}
 \renewcommand{\refname}{Referencias}
+\setlength{\emergencystretch}{3em}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.5em}
 \pagestyle{fancy}
@@ -67,6 +68,8 @@
 \setcounter{page}{1}
 \hypersetup{pageanchor=true}
 
+\tableofcontents
+\clearpage
 \section*{Resumen}
 
 Este estudio evalúa cuánto mejora la predicción de conteos al incorporar una penalización Ridge a la regresión de Poisson. Se simularon seis escenarios al cruzar tres tamaños de entrenamiento (100, 400 y 1.600 observaciones) con conteos Poisson y binomial negativa NB2, ambos con la misma media condicional. En cada escenario se realizaron 200 réplicas y se compararon los dos modelos en pruebas independientes. Con 100 observaciones, Ridge redujo la devianza media un 9,0\,\% bajo Poisson y un 16,7\,\% bajo NB2. Con 1.600 observaciones, la reducción fue de alrededor del 0,2\,\% bajo NB2 y el intervalo de Monte Carlo incluyó cero bajo Poisson. Ridge también redujo el error promedio de los coeficientes en los seis escenarios. Los resultados identifican en qué condiciones del diseño fue mayor la ventaja para predecir la media de conteos nuevos.
@@ -182,6 +185,131 @@ Ridge obtuvo un RMSE promedio de pendientes menor en los seis escenarios (figura
 Los resultados apoyan la hipótesis de trabajo dentro del diseño simulado. La ventaja de Ridge fue mayor cuando el tamaño de entrenamiento era pequeño y la varianza condicional era alta. La reducción del error de las pendientes es compatible con una estabilización por contracción. El estudio mide el error agregado de los coeficientes y deja abierta su descomposición en sesgo y varianza.
 
 La devianza de prueba evalúa la predicción de la media. La varianza adicional fue una propiedad del generador NB2 y el análisis no evaluó la calibración de intervalos predictivos. Las magnitudes dependen de las 20 covariables, su estructura de correlación, la señal y los dos niveles de dispersión fijados. En particular, el efecto de cambiar la colinealidad queda fuera del diseño. Los intervalos resumen la precisión de Monte Carlo de cada escenario.
+
+\clearpage
+\section{Antecedente aplicado: incidentes de ciberseguridad}
+\label{sec:antecedente}
+
+El primer cuaderno del proyecto estudió la variable \texttt{MonthlySecurityIncidents}, definida como el número mensual de incidentes por organización, junto con medidas de infraestructura, operación y políticas. El archivo CSV utilizado allí no se encuentra en el repositorio. Por ello, los valores de esta sección se transcriben de las salidas guardadas en el cuaderno original y deben entenderse como resultados exploratorios cuya procedencia y reproducibilidad están pendientes de verificación. El proyecto conserva dicho cuaderno para consultar el análisis completo.
+
+\subsection{Descripción del conjunto y datos faltantes}
+
+La salida guardada registra 1.780 filas y 15 columnas, con once predictores numéricos, tres categóricos y la respuesta. La media del conteo fue 2,6955 y la varianza 22,6751. La mediana fue 1, el tercer cuartil 3 y el máximo 45. Se registraron 462 ceros, equivalentes al 25,96\,\%. En un contexto de incidentes, esta forma concentrada en conteos bajos y con algunos valores altos justifica examinar la cola de la distribución y la influencia de observaciones extremas.
+
+Entre las variables incompletas, \texttt{ThreatAlerts} presentó 120 valores faltantes (6,74\,\%), demora media de parches (\texttt{MeanPatchDelayDays}) 112 (6,29\,\%) y cobertura de respaldos, 72 (4,04\,\%). También hubo faltantes en tráfico, reportes de phishing, formación, intentos fallidos, adopción de nube y política de seguridad. Las proporciones describen disponibilidad y por sí solas no revelan el mecanismo que originó los faltantes.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{distribuciones-original.png}
+\caption{Distribuciones numéricas guardadas en el cuaderno original. La figura reproduce la salida existente y no representa una nueva ejecución.}
+\end{figure}
+
+\subsection{Exploración y correlaciones}
+
+El cuaderno utilizó histogramas, diagramas de caja y correlaciones de Pearson, Spearman y Kendall. Pearson describe asociación lineal, mientras que Spearman y Kendall se basan en rangos y permiten explorar relaciones monótonas. Estas medidas sirven para detectar patrones entre pares de variables, aunque no establecen causalidad ni sustituyen una revisión del diseño del conjunto. En particular, las variables de tamaño de organización y de infraestructura pueden contener información relacionada, lo que motiva estudiar la estabilidad de las pendientes.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\linewidth]{correlaciones-original.png}
+\caption{Matriz de Pearson conservada en el cuaderno original. Las observaciones disponibles pueden variar entre pares de variables.}
+\end{figure}
+
+Las reglas IQR y de tres desviaciones estándar marcaron observaciones extremas. Una marca indica que un valor es poco habitual bajo una regla determinada. Para decidir su tratamiento hace falta verificar si corresponde a un error, a una población distinta o a un caso válido. Estandarizar una variable cambia su escala y no valida ni elimina valores extremos.
+
+\subsection{Comparación de modelos registrada}
+
+El flujo original imputó medianas y modas, codificó categorías, dividió los datos en 80\,\% de entrenamiento y 20\,\% de prueba y estandarizó variables numéricas. Estimó Poisson sin penalización, Ridge, Lasso y Elastic Net. Para las tres variantes penalizadas de \texttt{statsmodels} utilizó \(\alpha=0{,}05\). En otra etapa optimizó Ridge mediante validación cruzada, con \(\alpha=1\) como valor seleccionado.
+
+\begin{table}[htbp]
+\centering
+\caption{Métricas de prueba transcritas del cuaderno original.}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Modelo & MAE & Devianza & \(R^2\) & \(D^2\)\\
+\midrule
+Sin penalización & 3,2317 & 5,2662 & $-54,7591$ & $-0,1184$\\
+Ridge, \(\alpha=0{,}05\) & 3,1423 & 5,0759 & $-48,8670$ & $-0,0780$\\
+Lasso, \(\alpha=0{,}05\) & 2,6368 & 4,0278 & $-21,6212$ & 0,1446\\
+Elastic Net, \(\alpha=0{,}05\) & 2,6958 & 4,1385 & $-24,3569$ & 0,1211\\
+Ridge optimizado, \(\alpha=1\) & 2,3327 & 3,4293 & $-11,1109$ & 0,2717\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El MAE expresa el error absoluto promedio en unidades de incidentes. La devianza evalúa predicciones positivas teniendo en cuenta la naturaleza del conteo. \(D^2\) compara la devianza con una predicción constante basada en la media de prueba; un valor negativo indica que la predicción constante obtuvo menor devianza en esa muestra. Los \(R^2\) negativos muestran un error cuadrático mayor que el de la referencia constante. Esas magnitudes merecen investigar predicciones extremas y sensibilidad a la partición.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{comparacion-original.png}
+\caption{Comparación de MAE y devianza de los cuatro ajustes iniciales del cuaderno. Ridge optimizado se calculó en una celda posterior.}
+\end{figure}
+
+\subsection{Alcance y revisión crítica del antecedente}
+
+La imputación se calculó antes de dividir entrenamiento y prueba, y el escalado se ajustó antes de la validación cruzada. Esto permite que datos de evaluación influyan en transformaciones utilizadas durante el ajuste. Además, solo Ridge recibió una búsqueda de penalización, mientras que los otros modelos se compararon con un valor fijo. Los resultados mostrados no permiten establecer qué penalización habría funcionado mejor bajo una búsqueda equivalente.
+
+El ajuste de \texttt{statsmodels} usó la misma penalización para todos los parámetros, incluida la constante. También se empleó otra implementación para el Ridge optimizado, por lo que deben considerarse las diferencias de parametrización y tratamiento del intercepto antes de comparar valores de \(\alpha\). Las variables continuas se estandarizaron y las categóricas indicadoras conservaron su escala, una decisión que influye en la penalización relativa.
+
+La razón marginal varianza/media fue 8,41. Dado que la igualdad Poisson es condicional, esa razón por sí sola no diagnostica sobredispersión residual. El resumen del ajuste sin penalización reportó \(\chi^2\) de Pearson aproximado de 6.910 con 1.404 grados de libertad, una razón cercana a 4,92 que sugiere dispersión residual y requiere estudiar especificación y observaciones influyentes \cite{cameron}.
+
+Los errores estándar originales se calcularon con covarianza no robusta. Bajo sobredispersión o especificación incorrecta pueden ser inadecuados. Por ejemplo, el valor guardado para la demora media de parches fue \(p=0{,}090\), aunque la conclusión anterior lo presentó como uno de los más significativos. Las asociaciones observadas tampoco demuestran que una intervención cause cambios en incidentes. Se necesita recuperar el CSV y su documentación, reconstruir las transformaciones dentro de cada pliegue y revisar la disponibilidad temporal de cada predictor antes de usar estos resultados para decisiones.
+
+\clearpage
+\section{Desarrollo conceptual de la regularización}
+
+\subsection{Poisson y exposición}
+
+La probabilidad de observar \(y\) eventos, para \(y=0,1,2,\ldots\), es \(P(Y=y\mid x)=e^{-\mu}\mu^y/y!\). El enlace logarítmico permite interpretar \(\exp(\beta_j)\) como la razón multiplicativa entre medias esperadas al aumentar una unidad en \(x_j\), manteniendo constantes los demás predictores. Si una variable se estandariza, esa unidad corresponde a una desviación estándar de entrenamiento.
+
+Cuando las unidades tienen períodos o tamaños de exposición distintos y se modela una tasa, puede incorporarse \(\log(e_i)\) como \emph{offset}, con coeficiente fijado en uno. La elección de la exposición exige una justificación sustantiva. En el cuaderno de incidentes se registró un conteo mensual y no se documentó un offset. La simulación usa exposición común.
+
+\subsection{Ridge, Lasso y Elastic Net}
+
+Para un negativo de log-verosimilitud media \(L(\beta_0,\beta)\), las penalizaciones habituales son
+\[
+P_{\rm Ridge}=\frac{\alpha}{2}\sum_j\beta_j^2,\qquad
+P_{\rm Lasso}=\alpha\sum_j|\beta_j|,\qquad
+P_{\rm EN}=\alpha\left[\rho\sum_j|\beta_j|+
+\frac{1-\rho}{2}\sum_j\beta_j^2\right].
+\]
+Con \(\rho=1\), Elastic Net coincide con Lasso; con \(\rho=0\), con Ridge en esta parametrización. Ridge contrae pendientes de manera continua. Lasso puede fijar algunas exactamente en cero y Elastic Net combina ambos componentes \cite{friedman}. La selección por Lasso depende de la muestra y de la penalización. Un coeficiente nulo en un ajuste no demuestra que la variable carezca de relación con el resultado.
+
+La escala importa porque la penalización actúa sobre coeficientes. Estandarizar a partir del entrenamiento permite que un mismo valor de penalización se aplique sobre unidades comparables. Si los predictores están muy correlacionados, distintas combinaciones de pendientes pueden producir medias predichas similares. Ridge suele estabilizar esas combinaciones, aunque puede aumentar el sesgo de pendientes individuales \cite{mansson}.
+
+\subsection{Predicción, inferencia y dispersión}
+
+La elección de \(\alpha\) por devianza busca mejorar predicciones futuras de la media bajo la distribución de los datos evaluados. Esa elección no garantiza intervalos de confianza válidos para coeficientes seleccionados ni corrige automáticamente la varianza de los conteos. Con sobredispersión pueden considerarse modelos de varianza alternativa o errores estándar robustos, según la pregunta, el diseño y la calidad de la especificación. En este trabajo el contraste controlado permite estudiar el efecto de cambiar la varianza sin modificar la media verdadera.
+
+\subsection{Interpretación de los intervalos}
+
+En cada escenario se obtienen 200 diferencias pareadas de devianza, una por réplica. El intervalo reportado describe la incertidumbre de Monte Carlo de la media de estas diferencias bajo el mecanismo simulado. Un intervalo estrecho aporta precisión sobre ese escenario; su ancho no representa incertidumbre sobre una población real de organizaciones. El contraste entre NB2 y Poisson también es pareado por réplica y tamaño de entrenamiento. Las diferencias entre mecanismos y la independencia de los conteos están especificadas en la metodología.
+
+\clearpage
+\section{Análisis complementario de los seis escenarios}
+
+La ganancia media en el escenario Poisson pasó de 0,12750 a 0,00985 y 0,00022 cuando el entrenamiento creció de 100 a 400 y 1.600 observaciones. El intervalo del último escenario incluye cero. En NB2, las ganancias respectivas fueron 0,60743, 0,07054 y 0,00539. La reducción con el tamaño es coherente con la mayor información disponible para estimar pendientes, aunque esta simulación no descompone formalmente el error en sus componentes.
+
+La proporción de réplicas en que Ridge ganó también ofrece una perspectiva distinta de la media. Para Poisson fue 89,5\,\%, 79,5\,\% y 59,5\,\% a medida que creció \(n\). Para NB2 fue 99,5\,\%, 92,0\,\% y 70,5\,\%. Esta proporción no mide el tamaño de la ganancia y puede ser sensible a diferencias muy pequeñas. Conviene leerla junto con la devianza y su intervalo.
+
+\begin{table}[htbp]
+\centering
+\caption{RMSE medio de las pendientes verdaderas y proporción de réplicas con menor devianza para Ridge.}
+\begin{tabular}{@{}rlrrr@{}}
+\toprule
+\(n\) & Generador & Sin penalización & Ridge & Réplicas con mejora\\
+\midrule
+100 & Poisson & 0,1374 & 0,0826 & 89,5\,\%\\
+100 & NB2 & 0,2457 & 0,1083 & 99,5\,\%\\
+400 & Poisson & 0,0602 & 0,0517 & 79,5\,\%\\
+400 & NB2 & 0,1122 & 0,0753 & 92,0\,\%\\
+1.600 & Poisson & 0,0294 & 0,0289 & 59,5\,\%\\
+1.600 & NB2 & 0,0549 & 0,0484 & 70,5\,\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El estudio mantiene fijas la dimensión, la correlación y la configuración de cinco pendientes. Por tanto, no permite atribuir el resultado a una intensidad específica de colinealidad ni extrapolar la magnitud de la ganancia a todos los problemas de conteo. El número de selecciones en el extremo superior de la grilla para \(n=100\), especialmente bajo NB2, indica que valdría la pena estudiar una grilla más amplia en una extensión futura. Los resultados actuales describen exactamente la búsqueda realizada.
+
 
 \clearpage
 \section{Conclusiones}
