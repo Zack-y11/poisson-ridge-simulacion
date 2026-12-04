@@ -1,0 +1,202 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{babel}
+\babelprovide[main,import]{spanish}
+\usepackage[margin=2.45cm,headheight=15pt]{geometry}
+\usepackage{microtype,amsmath,booktabs,tabularx,graphicx,xcolor,caption,fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{Azul}{HTML}{103E60}
+\definecolor{Oro}{HTML}{D59509}
+\definecolor{Gris}{HTML}{52616D}
+\hypersetup{
+  colorlinks=true,linkcolor=Azul,urlcolor=Azul,citecolor=Azul,
+  pdftitle={Regresión de Poisson para modelar variables de conteo},
+  pdfauthor={Erick Isaías Martínez Pérez, Anibal Josué Campos Andrade, Isaac Natanael Medrano Romero, Anderson Amilcar Fuentes Portillo},
+  pdfsubject={Efecto de la regularización Ridge según el tamaño muestral y la dispersión}
+}
+\graphicspath{{docs/}{resultados/}}
+\captionsetup{font=small,labelfont={bf,color=Azul}}
+\renewcommand{\refname}{Referencias}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{Gris} Universidad de Oriente}
+\fancyhead[R]{\small\color{Gris} Regresión de Poisson}
+\fancyfoot[R]{\small\color{Gris}\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+  \centering
+  \vspace*{0.6cm}
+  \includegraphics[width=3.45cm]{logo-univo.png}\par
+  \vspace{0.65cm}
+  {\Large\bfseries\color{Azul} UNIVERSIDAD DE ORIENTE\par}
+  \vspace{0.22cm}
+  {\large Facultad de Ingeniería y Arquitectura\par}
+  {\normalsize Ingeniería en Desarrollo de Software\par}
+  \vspace{1.3cm}
+  {\color{Oro}\rule{2.3cm}{1.2pt}\par}
+  \vspace{0.55cm}
+  {\LARGE\bfseries\color{Azul} Regresión de Poisson para\\[0.14em]
+  modelar variables de conteo\par}
+  \vspace{0.36cm}
+  {\large Efecto de la regularización Ridge según el\\
+  tamaño muestral y la dispersión\par}
+  \vspace{0.95cm}
+  {\large\bfseries Trabajo de investigación\par}
+  \vspace{0.65cm}
+  {\normalsize\bfseries Integrantes\par}
+  \vspace{0.35cm}
+  \begin{tabular}{@{}lr@{}}
+    Erick Isaías Martínez Pérez & U20230457\\
+    Anibal Josué Campos Andrade & U20230770\\
+    Isaac Natanael Medrano Romero & U20230689\\
+    Anderson Amilcar Fuentes Portillo & U20230098\\
+  \end{tabular}
+  \vfill
+  {\small San Miguel, El Salvador\\Diciembre de 2026\par}
+  \vspace{0.35cm}
+\end{titlepage}
+\setcounter{page}{1}
+\hypersetup{pageanchor=true}
+
+\section*{Resumen}
+
+Este estudio evalúa cuánto mejora la predicción de conteos al incorporar una penalización Ridge a la regresión de Poisson. Se simularon seis escenarios al cruzar tres tamaños de entrenamiento (100, 400 y 1.600 observaciones) con conteos Poisson y binomial negativa NB2, ambos con la misma media condicional. En cada escenario se realizaron 200 réplicas y se compararon los dos modelos en pruebas independientes. Con 100 observaciones, Ridge redujo la devianza media un 9,0\,\% bajo Poisson y un 16,7\,\% bajo NB2. Con 1.600 observaciones, la reducción fue de alrededor del 0,2\,\% bajo NB2 y el intervalo de Monte Carlo incluyó cero bajo Poisson. Ridge también redujo el error promedio de los coeficientes en los seis escenarios. Los resultados identifican en qué condiciones del diseño fue mayor la ventaja para predecir la media de conteos nuevos.
+
+\textbf{Palabras clave.} Regresión de Poisson, datos de conteo, Ridge, sobredispersión, simulación de Monte Carlo.
+
+\section{Introducción}
+
+Los conteos aparecen al registrar eventos durante un período, por ejemplo, reclamos, consultas o incidentes. La regresión de Poisson usa un enlace logarítmico que mantiene positiva la media predicha. Cuando hay pocos datos o predictores correlacionados, los coeficientes pueden variar considerablemente de una muestra a otra. Ridge contrae las pendientes y puede mejorar la predicción a cambio de introducir sesgo \cite{friedman,mansson}.
+
+Los datos de conteo también pueden presentar sobredispersión. En ese caso, la varianza condicional excede la media \cite{cameron}. Para estudiar si la dispersión cambia el beneficio de regularizar, este trabajo mantiene fija la media condicional y compara dos distribuciones con distinta varianza. El uso de simulación permite conocer las pendientes verdaderas y evaluar su recuperación.
+
+\subsection*{Pregunta y objetivos}
+
+\textbf{Pregunta de investigación.} ¿Cómo cambia la ventaja de Ridge para predecir conteos cuando aumenta el tamaño de entrenamiento y cuando los datos son sobredispersos?
+
+\textbf{Objetivo general.} Cuantificar la ganancia predictiva de Poisson Ridge respecto a Poisson sin penalización en seis escenarios controlados.
+
+\textbf{Objetivos específicos.} Construir muestras con la misma media condicional y distinta dispersión, estimar la ganancia de devianza en pruebas independientes y comparar la recuperación de las pendientes verdaderas.
+
+\textbf{Hipótesis de trabajo.} La ganancia de Ridge será mayor con muestras pequeñas y se ampliará con la sobredispersión.
+
+\clearpage
+\section{Fundamento estadístico}
+
+Sea \(Y_i\) un conteo y \(x_i\) el vector de predictores. El modelo de media se escribe como
+\[
+  \mu_i=\operatorname{E}(Y_i\mid x_i)=\exp(\beta_0+x_i^\top\beta).
+\]
+En el modelo Poisson, \(\operatorname{Var}(Y_i\mid x_i)=\mu_i\). La distribución NB2 usada en este trabajo mantiene \(\mu_i\) y aumenta la varianza a \(\mu_i+\mu_i^2\). La igualdad de media y varianza se refiere a observaciones condicionadas en los predictores, pues al mezclar observaciones con medias distintas puede aumentar la varianza marginal \cite{cameron}.
+
+El ajuste sin penalización minimiza el negativo de la log-verosimilitud media de Poisson. En la parametrización empleada, Ridge agrega \(\alpha\|\beta\|_2^2/2\) a esa función objetivo, mientras el intercepto queda libre \cite{friedman,sklearn}. La comparación cambia \(\alpha\) y conserva el mismo enlace y los mismos predictores. Incluso cuando cambia la varianza condicional, la devianza de Poisson permite comparar las predicciones de la media condicional.
+
+\section{Metodología}
+
+\subsection{Diseño de simulación}
+
+Se cruzaron tres tamaños de entrenamiento \(n\in\{100,400,1600\}\) y dos generadores de conteos. Cada escenario tuvo 200 réplicas y cada réplica usó una prueba independiente de 4.000 observaciones.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Distribuciones condicionales del experimento.}
+  \begin{tabularx}{0.97\linewidth}{@{}lcccX@{}}
+    \toprule
+    Generador & Media & Varianza & \(n\) & Réplicas por tamaño\\
+    \midrule
+    Poisson & \(\mu_i\) & \(\mu_i\) & 100, 400, 1.600 & 200\\
+    Binomial negativa NB2 & \(\mu_i\) & \(\mu_i+\mu_i^2\) & 100, 400, 1.600 & 200\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Se generaron 20 predictores normales estándar con matriz de correlación \(\Sigma_{jk}=0{,}7^{|j-k|}\). Las posiciones 1, 4, 8, 12 y 16 tuvieron pendientes \(0{,}35\), \(-0{,}25\), \(0{,}20\), \(0{,}15\) y \(-0{,}10\), respectivamente. Las pendientes restantes fueron cero. El intercepto \(\beta_0=\log(2)-\beta^\top\Sigma\beta/2\) fija el conteo esperado marginal en 2.
+
+Se usó la semilla maestra 2026. Para cada tamaño y réplica, los dos generadores compartieron las matrices de predictores, con flujos aleatorios separados para sus conteos. Las matrices de entrenamiento y prueba se generaron de forma independiente. Dentro de cada escenario, ambos modelos se evaluaron sobre el mismo conjunto de prueba.
+
+\clearpage
+\subsection{Ajuste y validación}
+
+Se usó \texttt{PoissonRegressor} de scikit-learn para ambos modelos \cite{sklearn}. El ajuste de referencia fijó \(\alpha=0\). Ridge eligió \(\alpha\) entre 13 valores equiespaciados en escala logarítmica de \(10^{-4}\) a \(10^2\), por menor devianza media en validación cruzada de cinco pliegues barajados. El escalado de predictores se ajustó dentro de cada pliegue. Una vez seleccionada la penalización, el modelo se volvió a ajustar con todo el conjunto de entrenamiento. La prueba se reservó para medir el desempeño de ese ajuste.
+
+El optimizador principal fue Newton--Cholesky con tolerancia \(10^{-8}\). Ante una advertencia de convergencia, se repitió la comparación completa con L-BFGS, hasta 5.000 iteraciones y tolerancia \(10^{-6}\). Se utilizó el respaldo en una de las 1.200 comparaciones.
+
+\subsection{Métricas}
+
+Dado un conjunto de prueba de \(m\) observaciones y predicciones positivas \(\widehat{\mu}_i\), se calculó la devianza media
+\[
+  \overline{D}=\frac{2}{m}\sum_{i=1}^{m}
+  \left[y_i\log\!\left(\frac{y_i}{\widehat{\mu}_i}\right)
+  -y_i+\widehat{\mu}_i\right].
+\]
+Se adoptó \(y_i\log(y_i/\widehat{\mu}_i)=0\) cuando \(y_i=0\). La ganancia por réplica fue \(\Delta=\overline{D}_{\text{sin penalización}}-\overline{D}_{\text{Ridge}}\), donde \(\Delta>0\) indica menor devianza con Ridge. Se estimó la ganancia media y su intervalo de Monte Carlo del 95\,\% usando la distribución \(t\) de Student con 199 grados de libertad. Para medir el efecto de la sobredispersión, se aplicó la misma estimación a las diferencias pareadas \(\Delta_{\text{NB2}}-\Delta_{\text{Poisson}}\). Las comparaciones se refieren a la ganancia media dentro de cada escenario.
+
+Como medida secundaria, se calculó la raíz del error cuadrático medio (RMSE) de las 20 pendientes frente a sus valores verdaderos. Antes de calcularla se deshizo el escalado para recuperar la unidad original de los predictores. El RMSE se promedió entre réplicas.
+
+\section{Resultados}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Devianza media en prueba por escenario. El intervalo del 95\,\% corresponde a la diferencia pareada promedio.}
+  \label{tab:devianza}
+  \small
+  \begin{tabular}{@{}rlrrrl@{}}
+    \toprule
+    \(n\) & Generador & Sin penalización & Ridge & Ganancia & IC de Monte Carlo\\
+    \midrule
+    100   & Poisson & 1,42399 & 1,29649 & 0,12750 & [0,11247 a 0,14253]\\
+    100   & NB2     & 3,64049 & 3,03307 & 0,60743 & [0,55975 a 0,65511]\\
+    400   & Poisson & 1,18954 & 1,17969 & 0,00985 & [0,00814 a 0,01156]\\
+    400   & NB2     & 2,88778 & 2,81724 & 0,07054 & [0,06326 a 0,07783]\\
+    1.600 & Poisson & 1,14419 & 1,14397 & 0,00022 & [\(-\)0,00009 a 0,00053]\\
+    1.600 & NB2     & 2,73545 & 2,73007 & 0,00539 & [0,00369 a 0,00709]\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Con 100 observaciones, Ridge redujo la devianza media un 9,0\,\% bajo Poisson y un 16,7\,\% bajo NB2 respecto al ajuste sin penalización. La mejora ocurrió en el 89,5\,\% y el 99,5\,\% de las réplicas, respectivamente. En NB2, la reducción relativa bajó al 2,4\,\% con 400 observaciones y al 0,2\,\% con 1.600. En Poisson con 1.600 observaciones, la ganancia fue pequeña y su intervalo incluyó cero (tabla~\ref{tab:devianza}).
+
+\clearpage
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{efecto_ridge.png}
+  \caption{Ganancia media en devianza con intervalos de Monte Carlo del 95\,\% (A) y RMSE medio de las pendientes en la escala original (B).}
+  \label{fig:efecto}
+\end{figure}
+
+El contraste pareado confirmó una ganancia mayor bajo NB2 para los tres tamaños. Con \(n=100\), la diferencia entre ganancias fue 0,47993 [0,42988 a 0,52997]. Con \(n=400\), fue 0,06070 [0,05313 a 0,06826] y, con \(n=1600\), 0,00517 [0,00346 a 0,00688].
+
+Ridge obtuvo un RMSE promedio de pendientes menor en los seis escenarios (figura~\ref{fig:efecto}). La mayor reducción se observó con 100 casos bajo NB2, de 0,246 a 0,108. Con 1.600 observaciones bajo Poisson, los RMSE de ambos ajustes fueron cercanos (0,0294 y 0,0289). El máximo de la grilla se eligió en 2 réplicas Poisson y 33 réplicas NB2, todas con 100 observaciones. En esos casos el valor seleccionado fue el mejor dentro del rango evaluado.
+
+\section{Discusión}
+
+Los resultados apoyan la hipótesis de trabajo dentro del diseño simulado. La ventaja de Ridge fue mayor cuando el tamaño de entrenamiento era pequeño y la varianza condicional era alta. La reducción del error de las pendientes es compatible con una estabilización por contracción. El estudio mide el error agregado de los coeficientes y deja abierta su descomposición en sesgo y varianza.
+
+La devianza de prueba evalúa la predicción de la media. La varianza adicional fue una propiedad del generador NB2 y el análisis no evaluó la calibración de intervalos predictivos. Las magnitudes dependen de las 20 covariables, su estructura de correlación, la señal y los dos niveles de dispersión fijados. En particular, el efecto de cambiar la colinealidad queda fuera del diseño. Los intervalos resumen la precisión de Monte Carlo de cada escenario.
+
+\clearpage
+\section{Conclusiones}
+
+En la simulación, con 100 observaciones, la ganancia por aplicar Ridge fue de 0,128 unidades de devianza bajo Poisson y de 0,607 bajo NB2. Al aumentar la muestra, la ganancia disminuyó en ambos generadores. Con 1.600 observaciones quedó una mejora pequeña bajo sobredispersión y el intervalo de Poisson abarcó diferencias a ambos lados de cero. La comparación muestra que el tamaño de entrenamiento y la varianza condicional ayudan a contextualizar el beneficio predictivo de la regularización.
+
+\section*{Material reproducible}
+
+El repositorio incluye el script, el cuaderno ejecutado, la figura y los CSV por réplica y escenario. La ejecución completa se reproduce con \texttt{python simulacion.py} desde la raíz. \href{https://github.com/Zack-y11/poisson-ridge-simulacion}{Repositorio de la investigación}.
+
+\begin{thebibliography}{9}
+\bibitem{cameron} Cameron, A. C., y Trivedi, P. K. (1990). Regression-based tests for overdispersion in the Poisson model. \emph{Journal of Econometrics, 46}(3), 347--364. \href{https://doi.org/10.1016/0304-4076(90)90014-K}{doi:10.1016/0304-4076(90)90014-K}.
+\bibitem{friedman} Friedman, J., Hastie, T., y Tibshirani, R. (2010). Regularization paths for generalized linear models via coordinate descent. \emph{Journal of Statistical Software, 33}(1), 1--22. \href{https://doi.org/10.18637/jss.v033.i01}{doi:10.18637/jss.v033.i01}.
+\bibitem{mansson} Månsson, K., y Shukur, G. (2011). A Poisson ridge regression estimator. \emph{Economic Modelling, 28}(4), 1475--1481. \href{https://ideas.repec.org/a/eee/ecmode/v28y2011i4p1475-1481.html}{Ficha del artículo}.
+\bibitem{sklearn} Scikit-learn. (s. f.). \emph{PoissonRegressor} (versión 1.8). \href{https://scikit-learn.org/1.8/modules/generated/sklearn.linear_model.PoissonRegressor.html}{Documentación}.
+\end{thebibliography}
+
+\end{document}
