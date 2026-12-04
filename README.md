@@ -3,7 +3,8 @@
 Estudio de simulación sobre el efecto del tamaño muestral y la sobredispersión en la predicción de conteos con Ridge. El experimento usa datos generados localmente con una semilla fija.
 
 - [Informe de investigación en PDF](docs/informe.pdf) · [Fuente LaTeX](docs/informe.tex)
-- [Cuaderno ejecutado](poisson_ridge.ipynb) · [Exportación a PDF](docs/cuaderno-poisson-ridge.pdf)
+- [Cuaderno ejecutado](poisson_ridge.ipynb) · [Exportación a PDF](docs/cuaderno-poisson-ridge.pdf) · [PDF con código completo de la simulación](docs/cuaderno-poisson-ridge-completo.pdf)
+- [Notebook original con todas sus salidas guardadas en PDF](docs/cuaderno-original-completo.pdf)
 - [Resumen del estudio en Markdown](informe.md)
 - [Resumen de los seis escenarios](resultados/resumen.csv)
 - [Resultados por réplica](resultados/replicas.csv)
